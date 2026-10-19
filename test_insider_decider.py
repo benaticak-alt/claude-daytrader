@@ -26,6 +26,11 @@ from decider_insider import HOLD_TRADING_DAYS, SL_ATR, TP_ATR, InsiderDecider
 # Never touch the live state files from a test run.
 decider_insider.STATE_DIR = Path(tempfile.mkdtemp())
 
+# The per-symbol summary path only runs when the universe feed is OFF, which is
+# the configuration most checks below exercise. A dedicated section at the end
+# turns it back on to prove the summary path is suppressed there.
+config.INSIDER_UNIVERSE_ENABLED = False
+
 results: list[tuple[bool, str, str]] = []
 
 
@@ -300,6 +305,28 @@ check(d_after_restart._entries.get("BAC", {}).get("atr") == 1.0,
       "entry barriers persist across restart")
 check(not buys(d_after_restart.decide(ctx([row(insider=ins())]))),
       "restarted process does not re-enter the spent filing")
+
+# --- the summary path must not override a universe-path rejection ----------
+# Only marking a symbol decided on ACCEPTANCE let the weaker summary path pick
+# up symbols the filters had just refused: no role, routine, 10b5-1 or discount
+# check. Seen live as IIPR and GME entering on legacy keys, 2 of 11 entries.
+config.INSIDER_UNIVERSE_ENABLED = True
+try:
+    rejected = event(trader_type="routine")          # universe path refuses this
+    summary = ins(days_ago=0, usd=500_000)           # summary path would take it
+    out = fresh().decide(ctx([row(insider=summary)], events=[rejected]))
+    check(not buys(out),
+          "a universe rejection is not rescued by the summary path",
+          "routine filer refused, summary has no routine field to check")
+
+    # And the summary path is off entirely while the universe feed is on, so the
+    # forward test measures one strategy rather than a mixture of two.
+    check(not buys(fresh().decide(ctx([row(insider=ins(days_ago=0))]))),
+          "summary path is disabled while the universe feed is enabled")
+    check(len(buys(fresh().decide(ctx([row()], events=[event()])))) == 1,
+          "universe events still trade normally with the feed enabled")
+finally:
+    config.INSIDER_UNIVERSE_ENABLED = False
 
 width = max(len(l) for _, l, _ in results)
 failures = sum(1 for ok, _, _ in results if not ok)

@@ -206,14 +206,25 @@ class InsiderDecider:
                 continue
             scored = self._score_event(ev, rows[sym])
             if scored:
+                # One position per symbol per cycle, but a symbol whose first
+                # event was refused may still qualify on a later filing: BORR's
+                # director filed seven separate buys in a month, and 40% of all
+                # events fall within 21 days of a prior one in the same name.
                 candidates.append(scored)
                 seen_syms.add(sym)
-        for sym, row in rows.items():
-            if sym in held or sym in seen_syms:
-                continue
-            scored = self._score_legacy(row)
-            if scored:
-                candidates.append(scored)
+
+        # The per-symbol summary path is a FALLBACK for when the universe feed
+        # is off. It cannot apply the role / routine / 10b5-1 / discount filters
+        # (the summary has no owner identity), so running it alongside the
+        # universe feed would mix two different strategies into one forward
+        # test — and the weaker one would take the trades the real one refused.
+        if not config.INSIDER_UNIVERSE_ENABLED:
+            for sym, row in rows.items():
+                if sym in held or sym in seen_syms:
+                    continue
+                scored = self._score_legacy(row)
+                if scored:
+                    candidates.append(scored)
 
         # Rank by conviction so the position cap spends itself on the strongest
         # events, but take every one that qualifies — there is no selection model.
