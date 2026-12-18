@@ -40,6 +40,7 @@ echo     3. Dry run                full chain, fake data, mock broker
 echo     4. Paper P/L report       actual fills from Alpaca
 echo     5. Calibration report     stats over the decision log
 echo     6. Insider feed check     SEC Form 4 for the watchlist
+echo     F. Forward report         shadow P/L vs SPY/IWM + uptime
 echo.
 echo   ANALYSIS - no orders, reads what already happened
 echo    13. Edge report           win rate, expectancy, worst trades
@@ -61,6 +62,7 @@ set "CHOICE="
 set /p "CHOICE=Select: "
 
 if "%CHOICE%"=="1"  goto check
+if /i "%CHOICE%"=="F" goto fwdreport
 if "%CHOICE%"=="2"  goto gatetests
 if "%CHOICE%"=="3"  goto dryrun
 if "%CHOICE%"=="4"  goto report
@@ -80,6 +82,13 @@ goto menu
 :check
 cls
 %PY% check_connection.py
+goto done
+
+:fwdreport
+cls
+echo Raw shadow P/L carries the market with it - this nets it out.
+echo.
+%PY% forward_report.py
 goto done
 
 :gatetests
