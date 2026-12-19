@@ -64,8 +64,14 @@ def main() -> None:
         if not candidates:
             line(BAD, "bot process", "no main.py process found at all")
         else:
-            line(WARN, "main.py processes", f"{len(candidates)} found — verifying which are ours")
-            print("         (other projects on this machine also have a main.py)")
+            # Three python.exe all carrying "main.py" is the normal picture
+            # here, not three bots: this machine launches through a shim chain
+            # (AppData\\Local\\Python\\bin -> pythoncore -> the WindowsApps
+            # manager), and another project has a main.py of its own. The lock
+            # below is the authoritative answer, so this line only reports.
+            line(OK, "main.py processes",
+                 f"{len(candidates)} found (launcher shims and other projects "
+                 f"count here — see the lock)")
     except Exception as exc:
         line(WARN, "process check", f"could not enumerate: {type(exc).__name__}")
 

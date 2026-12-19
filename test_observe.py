@@ -14,6 +14,14 @@ import sys
 
 import config
 
+# main.py attaches a rotating file handler to config.LOG_DIR at import time, so
+# without this the suite writes its deliberate tracebacks into the operational
+# logs/bot.log - which is the first thing anyone reads when the real bot
+# misbehaves. Redirect before importing main, not after.
+import tempfile as _tempfile  # noqa: E402
+from pathlib import Path as _Path  # noqa: E402
+config.LOG_DIR = _Path(_tempfile.mkdtemp())
+
 # Enable BEFORE importing main, so the shadow runner is built for observe mode.
 config.OBSERVE_MODE = True
 config.SHADOW_BACKENDS = ["rule", "orb", "meanrev"]
