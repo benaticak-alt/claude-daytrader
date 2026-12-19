@@ -91,6 +91,45 @@ def main() -> None:
     except Exception as exc:                               # noqa: BLE001
         line(WARN, "instance lock", f"could not read: {type(exc).__name__}")
 
+    # --- 1c. Dead symbols. A delisted ticker fails the data gate on every
+    # cycle forever and nothing else notices: ROKU stopped trading 2026-11-06
+    # and sat in the watchlist for six weeks, burning an API call a cycle and
+    # filling the log with "insufficient bars". One batched daily-bar request
+    # for the whole watchlist catches the next one the same day.
+    try:
+        from datetime import timedelta as _td
+        from alpaca.data.enums import Adjustment as _Adj
+        from alpaca.data.enums import DataFeed as _Feed
+        from alpaca.data.historical import StockHistoricalDataClient as _Hist
+        from alpaca.data.requests import StockBarsRequest as _Bars
+        from alpaca.data.timeframe import TimeFrame as _TF
+
+        _end = datetime.now(timezone.utc) - _td(minutes=20)
+        _c = _Hist(config.ALPACA_API_KEY, config.ALPACA_SECRET_KEY)
+        _data = _c.get_stock_bars(_Bars(
+            symbol_or_symbols=list(config.WATCHLIST), timeframe=_TF.Day,
+            start=_end - _td(days=20), end=_end,
+            feed=_Feed.SIP, adjustment=_Adj.ALL)).data
+        _stale = {}
+        for _s in config.WATCHLIST:
+            _bars = _data.get(_s, [])
+            if not _bars:
+                _stale[_s] = "no bars at all"
+                continue
+            _age = (_end.date() - _bars[-1].timestamp.date()).days
+            if _age > 7:
+                _stale[_s] = f"last traded {_bars[-1].timestamp.date()} ({_age}d ago)"
+        if _stale:
+            line(BAD, "watchlist symbols",
+                 f"{len(_stale)} of {len(config.WATCHLIST)} look delisted")
+            for _s, _why in sorted(_stale.items()):
+                print(f"         {_s}: {_why} — remove it from WATCHLIST in .env")
+        else:
+            line(OK, "watchlist symbols",
+                 f"all {len(config.WATCHLIST)} traded within the last week")
+    except Exception as exc:                               # noqa: BLE001
+        line(WARN, "watchlist symbols", f"could not check: {type(exc).__name__}")
+
     # --- 2. Decision log freshness — the authoritative signal --------------
     # If the loop is alive during market hours this file updates every cycle.
     if not config.DECISION_LOG.exists():
