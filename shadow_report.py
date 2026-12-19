@@ -10,6 +10,15 @@ reflects only the newest process while the events persist across all of them.
 
     python shadow_report.py
     python shadow_report.py --day 2026-08-21
+
+RAW P&L ONLY — this tool does not know what the market did. That makes its
+ranking a trap in both directions, and both have now happened here: the insider
+book read -$3,515 while its excess over IWM was indistinguishable from zero, and
+ORB has led this table at +$1.27/trade while a 3,422-trade backtest says
+-$0.51 and its month-clustered excess is t = +1.06 — noise. Use
+`forward_report.py` for any judgement: it nets out SPY/IWM over each trade's own
+holding window, clusters t-stats by calendar month, and prints how many trades
+the comparison would actually need.
 """
 
 from __future__ import annotations
@@ -137,11 +146,17 @@ def main() -> None:
     best = rows[0]
     print()
     if best[0] > 0:
-        print(f"  BEST: {best[1]} at {best[0]:+.2f}/trade over {best[2]} trades.")
+        print(f"  HIGHEST RAW EXPECTANCY: {best[1]} at {best[0]:+.2f}/trade "
+              f"over {best[2]} trades.")
         if best[2] < 30:
             print(f"  {best[2]} trades is too few to act on — keep observing.")
     else:
-        print("  No strategy has positive expectancy. Keep observing, do not trade.")
+        print("  No strategy has positive raw expectancy. Keep observing, do not trade.")
+    # Never let this table be the last word. A strategy leads it by being long
+    # in a rising market just as easily as by having an edge, and the reverse
+    # sank the insider read in December.
+    print("  Raw P&L carries the market with it — run `python forward_report.py`")
+    print("  before concluding anything from this ranking.")
 
 
 if __name__ == "__main__":

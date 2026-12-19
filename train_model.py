@@ -67,7 +67,8 @@ def dollars(row_ret_atr: pd.Series, atr_pct: pd.Series) -> pd.Series:
 
 def main() -> None:
     p = argparse.ArgumentParser()
-    p.add_argument("--file", default="data/dataset_full.parquet")
+    p.add_argument("--file", default="data/dataset.parquet",
+                   help="what build_dataset.py writes; .csv is resolved too")
     p.add_argument("--test-windows", type=int, default=6)
     p.add_argument("--test-days", type=int, default=42, help="~2 months per window")
     # Label geometry, embedded in the metadata so the live decider manages
