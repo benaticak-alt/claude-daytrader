@@ -45,9 +45,19 @@ CSUITE = ("chief executive", "chief financial", "ceo", "cfo", "president",
 
 def load_quarter(zpath: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     z = zipfile.ZipFile(zpath)
+    # AFF10B5ONE (the Rule 10b5-1 plan checkbox) only exists from ~2023 on -
+    # the SEC added the field when the box became mandatory - so it cannot go in
+    # usecols or every earlier quarter fails to parse. Read what is there and
+    # fill the gap; a missing flag means "not marked as a plan trade", which is
+    # the correct reading for filings made before the box existed.
+    want = ["ACCESSION_NUMBER", "FILING_DATE", "DOCUMENT_TYPE",
+            "ISSUERCIK", "ISSUERTRADINGSYMBOL", "AFF10B5ONE"]
+    have = pd.read_csv(z.open("SUBMISSION.tsv"), sep="\t", dtype=str, nrows=0).columns
     sub = pd.read_csv(z.open("SUBMISSION.tsv"), sep="\t", dtype=str,
-                      usecols=["ACCESSION_NUMBER", "FILING_DATE", "DOCUMENT_TYPE",
-                               "ISSUERCIK", "ISSUERTRADINGSYMBOL", "AFF10B5ONE"])
+                      usecols=[c for c in want if c in have])
+    for c in want:
+        if c not in sub.columns:
+            sub[c] = None
     own = pd.read_csv(z.open("REPORTINGOWNER.tsv"), sep="\t", dtype=str,
                       usecols=["ACCESSION_NUMBER", "RPTOWNERCIK", "RPTOWNERNAME",
                                "RPTOWNER_RELATIONSHIP", "RPTOWNER_TITLE"])
