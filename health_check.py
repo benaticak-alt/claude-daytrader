@@ -75,6 +75,7 @@ def main() -> None:
     except Exception as exc:
         line(WARN, "process check", f"could not enumerate: {type(exc).__name__}")
 
+    lock_live = False
     # --- 1b. The instance lock says definitively whether a bot owns the state
     # files. Process-name matching cannot: other projects on this machine have
     # a main.py too, which is why check 1 can only WARN.
@@ -82,6 +83,7 @@ def main() -> None:
         from instance_lock import InstanceLock
         lk = InstanceLock()
         holder = lk.holder()
+        lock_live = bool(holder)
         if holder:
             line(OK, "instance lock",
                  f"held by pid {holder['pid']}, since {holder.get('started', '?')}")
@@ -95,6 +97,7 @@ def main() -> None:
         else:
             line(OK, "instance lock", "free — no bot owns the state files")
     except Exception as exc:                               # noqa: BLE001
+        lock_live = False
         line(WARN, "instance lock", f"could not read: {type(exc).__name__}")
 
     # --- 1c. Dead symbols. A delisted ticker fails the data gate on every
@@ -149,10 +152,19 @@ def main() -> None:
         # Allow a generous multiple of the cycle time before calling it dead.
         if age_min <= config.CYCLE_SECONDS / 60 * 3:
             line(OK, "decision log", detail)
+        elif lock_live:
+            # A live lock holder means the process IS up, so a stale log cannot
+            # mean "not running". Over a weekend this check used to escalate to
+            # BAD and say the bot was down while it sat there correctly sleeping
+            # through a closed market. The remaining ambiguity is named instead
+            # of guessed, and the market line below settles it.
+            line(OK if age_min <= 60 * 20 else WARN, "decision log",
+                 detail + "  (bot is up — no cycles while the market is closed; "
+                          "if it has been OPEN this long, the loop is wedged)")
         elif age_min <= 60 * 20:
             line(WARN, "decision log", detail + "  (stale — market closed?)")
         else:
-            line(BAD, "decision log", detail + "  (bot is NOT running)")
+            line(BAD, "decision log", detail + "  (no live lock holder — bot is NOT running)")
             found_ours = False
 
     # --- 3. Process log ----------------------------------------------------

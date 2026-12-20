@@ -155,6 +155,24 @@ check(alive and "python" in exe.lower(), "process_alive finds our own process", 
 check(not process_alive(999_999)[0], "process_alive reports a missing pid as dead")
 check(not process_alive(0)[0], "process_alive rejects pid 0")
 
+# --- the default path is resolved at CALL time, not bound at definition -----
+# A default argument (path: Path = LOCK_PATH) is evaluated once when the class
+# is defined, so reassigning the module global afterwards silently did nothing
+# and a health_check probe meant to simulate "no bot running" quietly tested
+# the real lock instead.
+import instance_lock as _il  # noqa: E402
+
+_orig = _il.LOCK_PATH
+try:
+    _il.LOCK_PATH = tmp / "late_bound.lock"
+    check(InstanceLock().path == tmp / "late_bound.lock",
+          "InstanceLock() picks up a reassigned LOCK_PATH", str(InstanceLock().path))
+    check(InstanceLock(path=tmp / "explicit.lock").path == tmp / "explicit.lock",
+          "an explicit path still wins over the module default")
+finally:
+    _il.LOCK_PATH = _orig
+check(InstanceLock().path == _orig, "the module default is restored afterwards")
+
 # --- context manager ------------------------------------------------------
 with lock("j.lock"):
     inside = (tmp / "j.lock").exists()

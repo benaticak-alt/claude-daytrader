@@ -128,8 +128,11 @@ class AlreadyRunning(RuntimeError):
 class InstanceLock:
     """Context manager. `with InstanceLock():` or .acquire()/.release()."""
 
-    def __init__(self, path: Path = LOCK_PATH, force: bool = False) -> None:
-        self.path = path
+    def __init__(self, path: Optional[Path] = None, force: bool = False) -> None:
+        # Resolved at call time, not bound as a default: a default argument is
+        # evaluated once at class definition, so reassigning the module's
+        # LOCK_PATH afterwards had no effect and silently tested the real lock.
+        self.path = path if path is not None else LOCK_PATH
         self.force = force
         self._held = False
 
