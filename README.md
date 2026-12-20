@@ -219,3 +219,8 @@ info, as the SEC requires. No paid data source is used anywhere in this repo.
 - One LLM decider (Claude) exists and runs through the same gate; it was not
   part of the measured comparison because per-cycle inference costs money and
   the free baselines never earned the right to a paid challenger.
+
+## License
+
+MIT — see [LICENSE](LICENSE). Use anything here; the measurement machinery is
+the part worth taking, not the strategies.
